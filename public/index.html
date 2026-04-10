@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentcash Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #e0e0e0;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(90deg, #00d4ff, #00ff88);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      color: #888;
+      margin-top: 0.5rem;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 16px;
+      padding: 1.5rem;
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+    }
+    .card h3 {
+      color: #888;
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.5rem;
+    }
+    .card .value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: #00ff88;
+    }
+    .balance-section {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .balance-amount {
+      font-size: 4rem;
+      font-weight: bold;
+      background: linear-gradient(90deg, #00d4ff, #00ff88);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .refresh-btn {
+      background: linear-gradient(90deg, #00d4ff, #00ff88);
+      border: none;
+      padding: 0.75rem 2rem;
+      border-radius: 50px;
+      color: #1a1a2e;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: transform 0.2s;
+    }
+    .refresh-btn:hover {
+      transform: scale(1.05);
+    }
+    .history-section {
+      margin-top: 2rem;
+    }
+    .history-item {
+      background: rgba(255,255,255,0.03);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .history-item.success { border-left: 3px solid #00ff88; }
+    .history-item.error { border-left: 3px solid #ff4757; }
+    .method {
+      background: rgba(0, 212, 255, 0.2);
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+    .time {
+      color: #666;
+      font-size: 0.875rem;
+    }
+    .loader {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #00ff88;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .services-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .service-tag {
+      background: rgba(0, 212, 255, 0.15);
+      padding: 0.5rem 1rem;
+      border-radius: 20px;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚀 Agentcash Dashboard</h1>
+      <p class="subtitle">Monitor your API usage and spending</p>
+    </header>
+
+    <div class="balance-section">
+      <h3>Current Balance</h3>
+      <div class="balance-amount" id="balance">--</div>
+      <button class="refresh-btn" onclick="refreshBalance()">
+        <span id="refresh-text">Refresh Balance</span>
+      </button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="card">
+        <h3>Total Requests</h3>
+        <div class="value" id="total-requests">0</div>
+      </div>
+      <div class="card">
+        <h3>Success Rate</h3>
+        <div class="value" id="success-rate">--</div>
+      </div>
+      <div class="card">
+        <h3>Avg Duration</h3>
+        <div class="value" id="avg-duration">--</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Services Used</h3>
+      <div class="services-list" id="services-list">
+        <span style="color: #666;">No services used yet</span>
+      </div>
+    </div>
+
+    <div class="card history-section">
+      <h3>Recent Requests</h3>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    async function refreshBalance() {
+      const btn = document.getElementById('refresh-text');
+      btn.innerHTML = '<span class="loader"></span>';
+
+      try {
+        const res = await fetch('/api/balance');
+        const data = await res.json();
+        document.getElementById('balance').textContent = data.success ? '$' + data.data.trim() : 'Error';
+      } catch (error) {
+        document.getElementById('balance').textContent = 'Error';
+      }
+
+      btn.textContent = 'Refresh Balance';
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+
+        document.getElementById('total-requests').textContent = data.totalRequests || 0;
+
+        const services = Object.entries(data.byService || {});
+        const servicesList = document.getElementById('services-list');
+        if (services.length > 0) {
+          servicesList.innerHTML = services.map(([service, count]) =>
+            `<span class="service-tag">${service}: ${count}</span>`
+          ).join('');
+        }
+      } catch (error) {
+        console.error('Error loading stats:', error);
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+
+        const historyList = document.getElementById('history-list');
+        if (data.history.length === 0) {
+          historyList.innerHTML = '<p style="color: #666;">No requests yet</p>';
+          return;
+        }
+
+        historyList.innerHTML = data.history.slice(0, 10).map(item => `
+          <div class="history-item ${item.success ? 'success' : 'error'}">
+            <div>
+              <span class="method">${item.method}</span>
+              <span style="margin-left: 0.5rem;">${item.url}</span>
+            </div>
+            <span class="time">${new Date(item.timestamp).toLocaleString()}</span>
+          </div>
+        `).join('');
+
+        // Update stats
+        const successCount = data.history.filter(h => h.success).length;
+        const rate = data.history.length > 0 ? Math.round((successCount / data.history.length) * 100) : 0;
+        document.getElementById('success-rate').textContent = rate + '%';
+
+        const avgDur = data.history.reduce((sum, h) => sum + (h.duration || 0), 0) / data.history.length;
+        document.getElementById('avg-duration').textContent = Math.round(avgDur) + 'ms';
+      } catch (error) {
+        console.error('Error loading history:', error);
+      }
+    }
+
+    // Initial load
+    refreshBalance();
+    loadStats();
+    loadHistory();
+
+    // Auto-refresh every 30 seconds
+    setInterval(() => {
+      loadStats();
+      loadHistory();
+    }, 30000);
+  </script>
+</body>
+</html>
